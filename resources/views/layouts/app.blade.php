@@ -39,14 +39,23 @@
                     :current="request()->routeIs('books.*')" wire:navigate>
                     Books
                 </flux:navlist.item>
+
+                <flux:navlist.item icon="clipboard-document-check" href="{{ route('borrowings.index') }}"
+                    :current="request()->routeIs('borrowings.*')" wire:navigate>
+                    Borrowings
+                </flux:navlist.item>
             </flux:navlist.group>
         </flux:navlist>
 
         <flux:spacer />
 
-        {{-- 3. Bagian Bawah Sidebar: Theme Switcher & Profil Akun --}}
+        {{-- 3. Bagian Bawah Sidebar: Katalog Publik, Theme Switcher & Profil Akun --}}
         <div class="space-y-3">
             <flux:navlist variant="outline">
+                <flux:navlist.item icon="globe-alt" href="{{ route('home') }}" wire:navigate>
+                    Lihat Katalog Publik
+                </flux:navlist.item>
+
                 <flux:navlist.item icon="sun" x-data
                     x-on:click="$flux.appearance = $flux.appearance === 'dark' ? 'light' : 'dark'"
                     class="cursor-pointer">
