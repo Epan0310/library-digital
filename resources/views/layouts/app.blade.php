@@ -9,8 +9,73 @@
     @fluxAppearance
 </head>
 
-<body class="min-h-screen bg-white dark:bg-zinc-900 p-8">
-    {{ $slot }}
+<body class="min-h-screen bg-white dark:bg-zinc-900">
+    <flux:sidebar sticky stashable class="bg-zinc-50 dark:bg-zinc-950 border-r border-zinc-200 dark:border-zinc-800">
+        <flux:sidebar.toggle class="lg:hidden" icon="x-mark" />
+
+        <div class="flex items-center gap-2.5 px-2 py-1">
+            <div
+                class="flex h-8 w-8 items-center justify-center rounded-lg bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 font-bold text-sm">
+                LD
+            </div>
+            <span class="font-semibold text-base text-zinc-900 dark:text-white tracking-tight">Library Digital</span>
+        </div>
+
+        <flux:navlist variant="outline" class="mt-4">
+            <flux:navlist.group heading="Menu Utama" class="grid">
+                <flux:navlist.item icon="tag" href="{{ route('categories.index') }}"
+                    :current="request()->routeIs('categories.*')" wire:navigate>
+                    Categories
+                </flux:navlist.item>
+
+                <flux:navlist.item icon="book-open" href="{{ route('books.index') }}"
+                    :current="request()->routeIs('books.*')" wire:navigate>
+                    Books
+                </flux:navlist.item>
+            </flux:navlist.group>
+        </flux:navlist>
+
+        <flux:spacer />
+
+        <flux:navlist variant="outline">
+            <flux:navlist.item icon="sun" x-data
+                x-on:click="$flux.appearance = $flux.appearance === 'dark' ? 'light' : 'dark'" class="cursor-pointer">
+                Toggle Theme
+            </flux:navlist.item>
+        </flux:navlist>
+    </flux:sidebar>
+
+    @auth
+        {{-- Info Akun & Tombol Logout --}}
+        <div class="mt-3 pt-3 border-t border-zinc-200 dark:border-zinc-800 px-2 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+                <p class="text-sm font-medium text-zinc-900 dark:text-white truncate">
+                    {{ auth()->user()->name }}
+                </p>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 truncate">
+                    {{ auth()->user()->email }}
+                </p>
+            </div>
+
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <flux:button type="submit" variant="ghost" size="sm" icon="arrow-right-start-on-rectangle" title="Logout" />
+            </form>
+        </div>
+    @endauth
+
+    {{-- Header Mobile (hanya muncul di layar kecil) --}}
+    <flux:header class="lg:hidden border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950">
+        <flux:sidebar.toggle class="lg:hidden" icon="bars-2" inset="left" />
+        <flux:spacer />
+        <span class="font-semibold text-sm text-zinc-900 dark:text-white">Library Digital</span>
+    </flux:header>
+
+    {{-- Area Konten Utama --}}
+    <flux:main class="p-6 lg:p-8">
+        {{ $slot }}
+    </flux:main>
+
     @fluxScripts
 </body>
 
