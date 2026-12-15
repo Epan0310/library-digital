@@ -2,6 +2,7 @@
 
 use Livewire\Component;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\WithPagination;
 use App\Models\Category;
 
@@ -18,6 +19,16 @@ new class extends Component {
         } else {
             $this->sortBy = $column;
             $this->sortDirection = 'asc';
+        }
+    }
+
+    #[On('category-created')]
+    #[On('category-updated')]
+    #[On('category-deleted')]
+    public function handleCategoryEvent($message = null)
+    {
+        if ($message) {
+            session()->flash('success', $message);
         }
     }
 
@@ -47,7 +58,9 @@ new class extends Component {
 
     <livewire:category.create />
     <livewire:category.edit />
-    <x-flash-message />
+    <div wire:key="flash-{{ now()->timestamp }}">
+        <x-flash-message />
+    </div>
 
     <div class="overflow-x-auto">
         <flux:table :paginate="$this->categories">
