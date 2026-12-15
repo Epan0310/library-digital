@@ -25,6 +25,11 @@
         {{-- 2. Navigasi Menu Utama --}}
         <flux:navlist variant="outline" class="mt-4">
             <flux:navlist.group heading="Menu Utama" class="grid">
+                <flux:navlist.item icon="home" href="{{ route('dashboard') }}"
+                    :current="request()->routeIs('dashboard')" wire:navigate>
+                    Dashboard
+                </flux:navlist.item>
+
                 <flux:navlist.item icon="tag" href="{{ route('categories.index') }}"
                     :current="request()->routeIs('categories.*')" wire:navigate>
                     Categories

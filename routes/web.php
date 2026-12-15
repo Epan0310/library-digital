@@ -11,8 +11,7 @@ Route::middleware('guest')->group(function () {
 
 // Halaman yang WAJIB login untuk mengaksesnya
 Route::middleware('auth')->group(function () {
-    Route::redirect('/', '/categories');
-
+    Route::livewire('/', 'pages::dashboard')->name('dashboard');
     Route::livewire('/categories', 'pages::category.index')->name('categories.index');
     Route::livewire('/books', 'pages::book.index')->name('books.index');
 
