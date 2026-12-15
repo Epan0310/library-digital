@@ -26,7 +26,9 @@ new #[Layout('layouts.auth')]
 
         session()->regenerate();
 
-        return $this->redirectIntended(route('categories.index'), navigate: true);
+        $defaultRoute = Auth::user()->isAdmin() ? route('dashboard') : route('home');
+
+        return $this->redirectIntended($defaultRoute, navigate: true);
     }
 };
 ?>
@@ -34,7 +36,7 @@ new #[Layout('layouts.auth')]
 <form wire:submit="login" class="space-y-5">
     <div>
         <flux:heading size="lg">Welcome back</flux:heading>
-        <flux:subheading>Sign in to manage your library.</flux:subheading>
+        <flux:subheading>Masuk untuk meminjam buku atau mengelola perpustakaan.</flux:subheading>
     </div>
 
     <flux:input wire:model="email" type="email" label="Email Address" placeholder="you@example.com" />
@@ -45,8 +47,13 @@ new #[Layout('layouts.auth')]
 
     <flux:button type="submit" variant="primary" class="w-full">Sign In</flux:button>
 
-    <div class="text-center text-sm text-zinc-500 dark:text-zinc-400">
-        Don't have an account?
-        <flux:link href="{{ route('register') }}" wire:navigate>Register</flux:link>
+    <div class="text-center text-sm text-zinc-500 dark:text-zinc-400 space-y-2">
+        <div>
+            Don't have an account?
+            <flux:link href="{{ route('register') }}" wire:navigate>Register</flux:link>
+        </div>
+        <div>
+            <flux:link href="{{ route('home') }}" wire:navigate class="text-xs">← Kembali ke Katalog</flux:link>
+        </div>
     </div>
 </form>

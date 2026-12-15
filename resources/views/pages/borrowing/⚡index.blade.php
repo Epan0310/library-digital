@@ -19,6 +19,12 @@ new class extends Component {
     public string $returningBorrowerName = '';
     public int $returningQuantity = 0;
 
+    public function mount(): void
+    {
+        // Sinkronkan auto-return setiap kali admin membuka halaman ini
+        Borrowing::processAutoReturns();
+    }
+
     public function updatingSearch(): void
     {
         $this->resetPage();
@@ -38,24 +44,33 @@ new class extends Component {
     }
 
     #[Computed]
+    public function activeCount()
+    {
+        return Borrowing::where('status', 'borrowed')->count();
+    }
+
+    #[Computed]
     public function borrowings()
     {
         return Borrowing::query()
-            ->with('book')
+            ->with(['book', 'user'])
             ->when($this->statusFilter, fn($q) => $q->where('status', $this->statusFilter))
             ->when($this->search, function ($q) {
-                $q->where('borrower_name', 'like', "%{$this->search}%")
-                    ->orWhereHas('book', fn($b) => $b->where('title', 'like', "%{$this->search}%"));
+                $q->where(function ($sub) {
+                    $sub->where('booking_code', 'like', "%{$this->search}%")
+                        ->orWhere('borrower_name', 'like', "%{$this->search}%")
+                        ->orWhereHas('book', fn($b) => $b->where('title', 'like', "%{$this->search}%"));
+                });
             })
             ->latest()
-            ->paginate(5);
+            ->paginate(8);
     }
 
     public function confirmReturn(int $id): void
     {
         $borrowing = Borrowing::with('book')->findOrFail($id);
 
-        if ($borrowing->status === 'returned') {
+        if ($borrowing->status !== 'borrowed') {
             return;
         }
 
@@ -75,7 +90,7 @@ new class extends Component {
 
         $borrowing = Borrowing::with('book')->findOrFail($this->returningId);
 
-        if ($borrowing->status === 'returned') {
+        if ($borrowing->status !== 'borrowed') {
             Flux::modal('confirm-return-book')->close();
             return;
         }
@@ -83,7 +98,7 @@ new class extends Component {
         DB::transaction(function () use ($borrowing) {
             $borrowing->update([
                 'status' => 'returned',
-                'returned_at' => now()->toDateString(),
+                'returned_at' => now(),
             ]);
 
             $borrowing->book?->increment('stock', $borrowing->quantity);
@@ -99,24 +114,34 @@ new class extends Component {
 ?>
 
 <div class="max-w-7xl mx-auto space-y-4">
-    <flux:heading size="xl" class="text-zinc-800 dark:text-white">Borrowings</flux:heading>
-    <flux:subheading size="lg" class="text-zinc-600 dark:text-zinc-400">Kelola transaksi peminjaman & pengembalian buku
-    </flux:subheading>
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <flux:heading size="xl" class="text-zinc-800 dark:text-white">Borrowings</flux:heading>
+            <flux:subheading size="lg" class="text-zinc-600 dark:text-zinc-400">
+                Pantau peminjaman mandiri member, tenggat auto-return & catat peminjaman manual
+            </flux:subheading>
+        </div>
+
+        <flux:badge color="amber" variant="pill" icon="book-open">
+            {{ $this->activeCount }} Transaksi Sedang Dipinjam
+        </flux:badge>
+    </div>
+
     <flux:separator variant="subtle" />
 
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <flux:modal.trigger name="create-borrowing">
-            <flux:button variant="primary" icon="plus" color="primary">Pinjam Buku</flux:button>
+            <flux:button variant="primary" icon="plus" color="primary">Catat Pinjam Manual</flux:button>
         </flux:modal.trigger>
 
         <div class="flex flex-col sm:flex-row items-center gap-3">
             <flux:select wire:model.live="statusFilter" class="w-full sm:w-44">
                 <flux:select.option value="">Semua Status</flux:select.option>
-                <flux:select.option value="borrowed">Dipinjam</flux:select.option>
+                <flux:select.option value="borrowed">Sedang Dipinjam</flux:select.option>
                 <flux:select.option value="returned">Dikembalikan</flux:select.option>
             </flux:select>
 
-            <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari peminjam / judul buku..."
+            <flux:input wire:model.live.debounce.300ms="search" placeholder="Cari kode, peminjam, atau judul..."
                 icon="magnifying-glass" class="w-full sm:w-72" />
         </div>
     </div>
@@ -130,11 +155,11 @@ new class extends Component {
     <div class="overflow-x-auto">
         <flux:table :paginate="$this->borrowings">
             <flux:table.columns>
+                <flux:table.column>Kode</flux:table.column>
                 <flux:table.column>Peminjam</flux:table.column>
                 <flux:table.column>Buku</flux:table.column>
                 <flux:table.column>Jumlah</flux:table.column>
-                <flux:table.column>Tgl Pinjam</flux:table.column>
-                <flux:table.column>Jatuh Tempo</flux:table.column>
+                <flux:table.column>Batas Auto-Return</flux:table.column>
                 <flux:table.column>Status</flux:table.column>
                 <flux:table.column></flux:table.column>
             </flux:table.columns>
@@ -142,27 +167,41 @@ new class extends Component {
             <flux:table.rows>
                 @forelse ($this->borrowings as $item)
                     <flux:table.row :key="$item->id">
+                        <flux:table.cell class="font-mono text-xs font-semibold text-zinc-700 dark:text-zinc-300">
+                            {{ $item->booking_code ?? '-' }}
+                        </flux:table.cell>
                         <flux:table.cell>
-                            <div class="font-medium text-zinc-900 dark:text-white">{{ $item->borrower_name }}</div>
+                            <div class="flex items-center gap-1.5">
+                                <span class="font-medium text-zinc-900 dark:text-white">{{ $item->borrower_name }}</span>
+                                @if ($item->user_id)
+                                    <flux:badge size="sm" variant="pill">Member</flux:badge>
+                                @endif
+                            </div>
                             @if ($item->borrower_phone)
                                 <div class="text-xs text-zinc-400">{{ $item->borrower_phone }}</div>
                             @endif
                         </flux:table.cell>
                         <flux:table.cell class="font-medium">{{ $item->book?->title ?? '-' }}</flux:table.cell>
                         <flux:table.cell>{{ $item->quantity }} eks</flux:table.cell>
-                        <flux:table.cell>{{ $item->borrowed_at->format('d M Y') }}</flux:table.cell>
                         <flux:table.cell>
-                            <span
-                                class="{{ $item->status === 'borrowed' && $item->due_date->isPast() ? 'text-red-500 font-semibold' : '' }}">
-                                {{ $item->due_date->format('d M Y') }}
-                            </span>
+                            <div class="text-sm text-zinc-800 dark:text-zinc-200">
+                                {{ $item->due_date->format('d M Y, H:i') }}
+                            </div>
+                            @if ($item->status === 'borrowed')
+                                @php
+                                    $hoursLeft = now()->diffInHours($item->due_date, false);
+                                @endphp
+                                <div class="text-xs {{ $hoursLeft <= 24 ? 'text-amber-500 font-medium' : 'text-zinc-400' }}">
+                                    {{ $item->due_date->diffForHumans() }}
+                                </div>
+                            @endif
                         </flux:table.cell>
                         <flux:table.cell>
                             @if ($item->status === 'borrowed')
                                 <flux:badge size="sm" color="amber" variant="pill">Dipinjam</flux:badge>
                             @else
                                 <flux:badge size="sm" color="emerald" variant="pill">
-                                    Dikembalikan ({{ $item->returned_at?->format('d/m') }})
+                                    Kembali ({{ $item->returned_at?->format('d/m H:i') }})
                                 </flux:badge>
                             @endif
                         </flux:table.cell>
@@ -188,7 +227,7 @@ new class extends Component {
         </flux:table>
     </div>
 
-    {{-- Modal Konfirmasi Pengembalian Buku --}}
+    {{-- Modal Konfirmasi Pengembalian Manual --}}
     <flux:modal name="confirm-return-book" class="min-w-[24rem] max-w-md">
         <div class="space-y-6">
             <div class="flex items-start gap-4">
@@ -197,10 +236,9 @@ new class extends Component {
                     <flux:icon name="arrow-uturn-left" class="h-5 w-5" />
                 </div>
                 <div class="space-y-1.5">
-                    <flux:heading size="lg">Konfirmasi Pengembalian</flux:heading>
+                    <flux:heading size="lg">Selesaikan Peminjaman Lebih Awal</flux:heading>
                     <flux:subheading>
-                        Pastikan fisik buku telah diterima kembali dalam kondisi baik sebelum menyelesaikan transaksi
-                        ini.
+                        Status peminjaman akan ditandai selesai dan stok buku langsung ditambahkan kembali.
                     </flux:subheading>
                 </div>
             </div>
@@ -227,7 +265,7 @@ new class extends Component {
                     <flux:button variant="ghost">Batal</flux:button>
                 </flux:modal.close>
                 <flux:button variant="primary" icon="check" wire:click="returnBook">
-                    Ya, Kembalikan Buku
+                    Ya, Kembalikan Sekarang
                 </flux:button>
             </div>
         </div>
